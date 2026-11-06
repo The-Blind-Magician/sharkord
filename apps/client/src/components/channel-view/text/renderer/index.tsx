@@ -25,6 +25,7 @@ import { MessageReactions } from '../message-reactions';
 import { CommandResultContext } from '../overrides/command-context';
 import {
   getIsEmojiOnly,
+  getIsMarkdownMessage,
   getMessageLinkHrefs,
   getParsedMessageHtml
 } from './content-cache';
@@ -34,6 +35,8 @@ import { Media } from './media';
 import { extractMessageMedia } from './media-cache';
 import { MessageEmbeds } from './message-embeds';
 import { MessageRenderFallback } from './message-render-fallback';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 type TMessageRendererProps = {
   message: TJoinedMessage;
@@ -89,6 +92,14 @@ const MessageRenderer = memo(
           disablePluginComponents ? undefined : renderers
         ),
       [message, disablePluginComponents, renderers]
+    );
+    const isMarkdownMessage = useMemo(
+      () => getIsMarkdownMessage(message.content ?? ''),
+      [message.content]
+    );
+    const markdownContent = useMemo(
+      () => (typeof messageHtml === 'string' ? messageHtml : ''),
+      [messageHtml]
     );
 
     const onRemoveFileClick = useCallback(
@@ -168,7 +179,11 @@ const MessageRenderer = memo(
             )}
           >
             <CommandResultContext.Provider value={showsComponents}>
-              {messageHtml}
+              {isMarkdownMessage ? (
+                <Markdown remarkPlugins={[remarkGfm]}>{markdownContent}</Markdown>
+                ) : (
+                  messageHtml
+              )}
             </CommandResultContext.Provider>
           </ErrorBoundary>
           {message.editedAt && (

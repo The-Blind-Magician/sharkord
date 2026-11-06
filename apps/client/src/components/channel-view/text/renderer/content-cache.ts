@@ -6,6 +6,17 @@ import { readFromCache, writeToCache } from './lru-cache';
 import { renderPluginNode, type TActiveRenderers } from './plugin-renderers';
 import { serializer } from './serializer';
 
+const HTML_TAG_PATTERN = /<\/?[a-z][\w:-]*(\s[^<>]*)?>/i;
+const MARKDOWN_PATTERN =
+  /(?:^|\s)(?:#{1,6}\s|>\s|[-*+]\s|\d+\.\s)|(?:\*\*|__|~~|`|\[[^\]]+\]\([^\)]+\))/m;
+
+const getIsMarkdownMessage = (content: string): boolean => {
+  if (!content.trim()) return false;
+  if (HTML_TAG_PATTERN.test(content)) return false;
+  return true;
+  // return MARKDOWN_PATTERN.test(content);
+};
+
 const parsedMessageCache = new Map<string, ReactNode>();
 const pluginCaches = new WeakMap<TActiveRenderers, Map<string, ReactNode>>();
 const emojiOnlyCache = new Map<string, boolean>();
@@ -47,15 +58,19 @@ const getParsedMessageHtml = (
 
   if (cached !== undefined) return cached;
 
-  const parsed = parse(message.content ?? '', {
-    replace: (domNode: DOMNode) => {
+  const content = message.content ?? '';
+
+  const parsed = getIsMarkdownMessage(content)
+    ? content
+    : parse(content ?? '', {
+        replace: (domNode: DOMNode) => {
       const native = serializer(domNode, message.id);
 
       if (native || !entries?.length) return native;
 
       return renderPluginNode(domNode, message, entries);
     }
-  });
+    });
 
   writeToCache(cache, cacheKey, parsed);
 
@@ -89,4 +104,4 @@ const getMessageLinkHrefs = (message: TJoinedMessage) => {
   return linkHrefs;
 };
 
-export { getIsEmojiOnly, getMessageLinkHrefs, getParsedMessageHtml };
+export { getIsEmojiOnly, getParsedMessageHtml, getIsMarkdownMessage, getMessageLinkHrefs };

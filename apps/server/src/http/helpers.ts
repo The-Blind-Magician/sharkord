@@ -476,6 +476,10 @@ const pipeFileStream = (
 
 // single entry point for every route that streams a file off disk: async stat,
 // conditional requests, range requests and the stream error handling
+// open ended ranges (`bytes=N-`) are answered with at most this many bytes, so a
+// media element asking for the rest of a file never streams all of it up front
+const OPEN_ENDED_RANGE_CHUNK_SIZE = 2 * 1024 * 1024;
+
 const sendFile = async (
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -558,7 +562,11 @@ const sendFile = async (
     return;
   }
 
-  const { start, end } = range;
+  const { start } = range;
+  const isOpenEnded = /^bytes=\d+-$/.test(rangeHeader);
+  const end = isOpenEnded
+    ? Math.min(range.end, start + OPEN_ENDED_RANGE_CHUNK_SIZE - 1)
+    : range.end;
 
   res.writeHead(206, {
     ...commonHeaders,

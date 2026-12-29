@@ -19,6 +19,7 @@ const VideoPlayer = memo(
           light={thumbnail}
           previewAriaLabel={thumbnailLabel}
           playing={thumbnail ? true : undefined}
+          preload="metadata"
           width="100%"
           height="100%"
           style={{

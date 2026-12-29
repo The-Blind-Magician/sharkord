@@ -854,6 +854,58 @@ describe('/public', () => {
     expect(body).toBe(file!.content.slice(5));
   });
 
+  test('should cap open ended Range responses at the chunk size', async () => {
+    const file = filesToCreate[0];
+    const dbFile = await getFileByMessageId(file!.messageId!);
+    const chunkSize = 2 * 1024 * 1024;
+    const totalSize = chunkSize * 2;
+
+    // stat is read from disk, so a larger file on disk is enough
+    await fs.writeFile(
+      path.join(PUBLIC_PATH, dbFile!.name),
+      Buffer.alloc(totalSize, 'a')
+    );
+
+    const response = await fetch(
+      `${testsBaseUrl}/public/${encodeURIComponent(dbFile!.name)}`,
+      {
+        headers: { Range: 'bytes=0-' }
+      }
+    );
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Content-Range')).toBe(
+      `bytes 0-${chunkSize - 1}/${totalSize}`
+    );
+    expect(response.headers.get('Content-Length')).toBe(String(chunkSize));
+
+    const body = await response.arrayBuffer();
+
+    expect(body.byteLength).toBe(chunkSize);
+  });
+
+  test('should not cap suffix Range responses', async () => {
+    const file = filesToCreate[0];
+    const dbFile = await getFileByMessageId(file!.messageId!);
+    const chunkSize = 2 * 1024 * 1024;
+    const totalSize = chunkSize * 2;
+
+    await fs.writeFile(
+      path.join(PUBLIC_PATH, dbFile!.name),
+      Buffer.alloc(totalSize, 'a')
+    );
+
+    const response = await fetch(
+      `${testsBaseUrl}/public/${encodeURIComponent(dbFile!.name)}`,
+      {
+        headers: { Range: `bytes=-${chunkSize + 10}` }
+      }
+    );
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Content-Length')).toBe(String(chunkSize + 10));
+  });
+
   test('should return 206 for Range request of last byte', async () => {
     const file = filesToCreate[0];
     const dbFile = await getFileByMessageId(file!.messageId!);

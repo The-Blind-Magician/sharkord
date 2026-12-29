@@ -1,4 +1,5 @@
 import { ErrorBoundary } from '@/components/error-boundary';
+import { LazyMount } from '@/components/lazy-mount';
 import { PluginMessageComponents } from '@/components/plugin-message-components';
 import { PluginSlotRenderer } from '@/components/plugin-slot-renderer';
 import { RelativeTime } from '@/components/relative-time';
@@ -28,6 +29,7 @@ import {
   getParsedMessageHtml
 } from './content-cache';
 import { buildMessageEmbeds, extractMessageOpenGraph } from './helpers';
+import { EmbedsPlaceholder } from './embeds-placeholder';
 import { Media } from './media';
 import { extractMessageMedia } from './media-cache';
 import { MessageEmbeds } from './message-embeds';
@@ -139,6 +141,14 @@ const MessageRenderer = memo(
       [message, allMedia, providers, disableEmbeds, disablePluginComponents]
     );
 
+    const hasEmbeds =
+      allMedia.length > 0 || (!disableEmbeds && embeds.length > 0);
+
+    const embedsPlaceholder = useMemo(
+      () => <EmbedsPlaceholder media={allMedia} embeds={embeds} />,
+      [allMedia, embeds]
+    );
+
     return (
       <div className="flex flex-col gap-1">
         <PluginSlotRenderer
@@ -194,9 +204,13 @@ const MessageRenderer = memo(
           />
         )}
 
-        <Media media={shownMedia} />
-        {!disableEmbeds && embeds.length > 0 && (
-          <MessageEmbeds messageId={message.id} embeds={embeds} />
+        {hasEmbeds && (
+          <LazyMount placeholder={embedsPlaceholder}>
+            <Media media={shownMedia} />
+            {!disableEmbeds && embeds.length > 0 && (
+              <MessageEmbeds messageId={message.id} embeds={embeds} />
+            )}
+          </LazyMount>
         )}
 
         {!disableReactions && (

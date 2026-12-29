@@ -90,10 +90,39 @@ const useScrollController = ({
 
     if (hasInitialScroll.current) return;
 
-    scrollToBottom();
-    hasInitialScroll.current = true;
-    shouldStickToBottom.current = true;
+    // later growth (images, embeds) is followed by the content observer below
+    const performScroll = () => {
+      scrollToBottom();
+      hasInitialScroll.current = true;
+      shouldStickToBottom.current = true;
+    };
+
+    performScroll();
   }, [fetching, messages.length, scrollToBottom, containerRef]);
+
+  // embeds mount lazily and load over the network, so content keeps growing for an
+  // unbounded time; follow it for as long as the user has not scrolled away from the bottom
+  useEffect(() => {
+    const container = containerRef.current;
+
+    if (!container) return;
+
+    const content = container.firstElementChild;
+
+    if (!content) return;
+
+    const observer = new ResizeObserver(() => {
+      if (!hasInitialScroll.current || !shouldStickToBottom.current) return;
+
+      scrollToBottom();
+    });
+
+    observer.observe(content);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [messages.length, scrollToBottom, containerRef]);
 
   // if user is already at the top when fetching completes
   // trigger another page load without requiring an extra scroll event

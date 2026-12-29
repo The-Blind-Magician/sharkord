@@ -1,4 +1,5 @@
 import { ErrorBoundary } from '@/components/error-boundary';
+import { LazyMount } from '@/components/lazy-mount';
 import { PluginMessageComponents } from '@/components/plugin-message-components';
 import { PluginSlotRenderer } from '@/components/plugin-slot-renderer';
 import { RelativeTime } from '@/components/relative-time';
@@ -23,6 +24,7 @@ import {
   getYoutubeVideoIds
 } from './content-cache';
 import { extractMessageOpenGraph } from './helpers';
+import { EmbedsPlaceholder } from './embeds-placeholder';
 import { Media } from './media';
 import { extractMessageMedia } from './media-cache';
 import { MessageRenderFallback } from './message-render-fallback';
@@ -108,6 +110,22 @@ const MessageRenderer = memo(
       [message, allMedia]
     );
 
+    const hasEmbeds =
+      youtubeVideoIds.length > 0 ||
+      allMedia.length > 0 ||
+      openGraphPreviews.length > 0;
+
+    const embedsPlaceholder = useMemo(
+      () => (
+        <EmbedsPlaceholder
+          youtubeCount={youtubeVideoIds.length}
+          media={allMedia}
+          openGraphPreviews={openGraphPreviews}
+        />
+      ),
+      [youtubeVideoIds.length, allMedia, openGraphPreviews]
+    );
+
     return (
       <div className="flex flex-col gap-1">
         <div
@@ -163,11 +181,15 @@ const MessageRenderer = memo(
             />
           )}
 
-        {youtubeVideoIds.map((videoId) => (
-          <YoutubeOverride key={videoId} videoId={videoId} />
-        ))}
-        <Media media={allMedia} />
-        <OpenGraph previews={openGraphPreviews} />
+        {hasEmbeds && (
+          <LazyMount placeholder={embedsPlaceholder}>
+            {youtubeVideoIds.map((videoId) => (
+              <YoutubeOverride key={videoId} videoId={videoId} />
+            ))}
+            <Media media={allMedia} />
+            <OpenGraph previews={openGraphPreviews} />
+          </LazyMount>
+        )}
 
         {!disableReactions && (
           <MessageReactions

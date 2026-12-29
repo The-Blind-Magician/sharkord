@@ -13,6 +13,7 @@ const VideoPlayer = memo(({ url, className }: TVideoPlayerProps) => {
       <ReactPlayer
         src={url}
         controls
+        preload="metadata"
         width="100%"
         height="100%"
         style={{

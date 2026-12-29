@@ -82,8 +82,7 @@ const useScrollController = ({
 
     if (hasInitialScroll.current) return;
 
-    // content keeps growing after the first paint (images, embeds), so the
-    // position is re-applied until the container stops resizing
+    // later growth (images, embeds) is followed by the content observer below
     const performScroll = () => {
       scrollToBottom();
       hasInitialScroll.current = true;
@@ -91,28 +90,31 @@ const useScrollController = ({
     };
 
     performScroll();
+  }, [fetching, messages.length, scrollToBottom, containerRef]);
 
+  // embeds mount lazily and load over the network, so content keeps growing for an
+  // unbounded time; follow it for as long as the user has not scrolled away from the bottom
+  useEffect(() => {
     const container = containerRef.current;
+
+    if (!container) return;
+
+    const content = container.firstElementChild;
+
+    if (!content) return;
+
     const observer = new ResizeObserver(() => {
-      if (!shouldStickToBottom.current) return;
+      if (!hasInitialScroll.current || !shouldStickToBottom.current) return;
 
       scrollToBottom();
     });
 
-    const content = container.firstElementChild;
+    observer.observe(content);
 
-    if (content) observer.observe(content);
-
-    // ceiling: media that settles after this lands mid-scroll
-    const stopObservingTimer = setTimeout(() => observer.disconnect(), 1000);
-
-    // and the real window is shorter than 1s: messages.length is a dependency, so the next
-    // message or page tears the observer down and the early return above blocks a new one
     return () => {
       observer.disconnect();
-      clearTimeout(stopObservingTimer);
     };
-  }, [fetching, messages.length, scrollToBottom, containerRef]);
+  }, [messages.length, scrollToBottom, containerRef]);
 
   // if user is already at the top when fetching completes
   // trigger another page load without requiring an extra scroll event

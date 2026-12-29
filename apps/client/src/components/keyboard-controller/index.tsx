@@ -8,6 +8,17 @@ import { memo, useCallback, useEffect } from 'react';
 
 const KeyboardController = memo(() => {
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'F5' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+      e.preventDefault();
+
+      if (!e.repeat) {
+        const url = new URL(window.location.href);
+
+        url.searchParams.set('_refresh', `${Date.now()}`);
+        window.location.replace(url.toString());
+      }
+    }
+
     if (e.key === 'F4') {
       togglePluginSlotDebug();
     }
